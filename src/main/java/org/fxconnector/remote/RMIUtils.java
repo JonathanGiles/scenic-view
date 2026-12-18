@@ -49,12 +49,14 @@ class RMIUtils {
 
     public static final void bindScenicView(final RemoteConnector view, final int port) throws AccessException, RemoteException {
         // create the registry and bind the name and object.
+        System.err.println("[ScenicView] bindScenicView: java.rmi.server.hostname=" + System.getProperty("java.rmi.server.hostname"));
         final Registry registry = LocateRegistry.createRegistry(port);
         registry.rebind(REMOTE_CONNECTOR, view);
     }
 
     public static final void bindApplication(final RemoteApplication application, final int port) throws AccessException, RemoteException {
         // create the registry and bind the name and object.
+        System.err.println("[ScenicView Agent] bindApplication: java.rmi.server.hostname=" + System.getProperty("java.rmi.server.hostname"));
         localRegistry = LocateRegistry.createRegistry(port);
         localRegistry.rebind(REMOTE_AGENT, application);
     }

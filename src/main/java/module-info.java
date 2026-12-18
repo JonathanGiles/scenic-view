@@ -19,6 +19,9 @@ module org.scenicview.scenicview {
     requires transitive javafx.fxml;
     requires transitive javafx.web;
     requires transitive javafx.swing;
+    requires transitive javafx.graphics;
+    requires transitive javafx.controls;
+    requires transitive jdk.jsobject;
 
     requires java.instrument;
     requires java.rmi;

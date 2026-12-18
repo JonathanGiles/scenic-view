@@ -74,6 +74,20 @@ public class RuntimeAttach {
         }
 
         try {
+            // Force RMI to use localhost for local connections
+            System.setProperty("java.rmi.server.hostname", "127.0.0.1");
+            // Try to clear RMI hostname cache if already initialized (JDK 9+)
+            try {
+                Class<?> resolverClass = Class.forName("sun.rmi.transport.proxy.RMIHostnameResolver");
+                java.lang.reflect.Field hostnameField = resolverClass.getDeclaredField("hostname");
+                hostnameField.setAccessible(true);
+                hostnameField.set(null, null);
+                CSSFXLogger.logger(RuntimeAttach.class).info("[ScenicView Agent] Cleared RMI hostname cache");
+            } catch (Exception e) {
+                CSSFXLogger.logger(RuntimeAttach.class).warn("[ScenicView Agent] Could not clear RMI hostname cache: " + e);
+            }
+            CSSFXLogger.logger(RuntimeAttach.class).info("[ScenicView Agent] java.rmi.server.hostname=" + System.getProperty("java.rmi.server.hostname"));
+            
             final String[] args = agentArgs.split(":");
 
             final int port = Integer.parseInt(args[0]);

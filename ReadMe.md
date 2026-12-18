@@ -20,11 +20,12 @@ You can also download platform-independent releases [JDK 8](https://download.jon
 
 ## Java Version
 
-Scenic View has releases for JDK 8, JDK 9, JDK 11, and JDK 21:
+Scenic View has releases for JDK 8, JDK 9, JDK 11, JDK 21, and JDK 26+:
 
 - The JDK 8 release is in maintenance mode. No active development is ongoing, and the code exists in the jdk8 branch.
 - The JDK 9 release is deprecated, and developers are encouraged to use either the JDK 8 release or the JDK 11 release.
 - The JDK 21 releases are the actively developed branch, and the code exists in the master branch.
+- JDK 26+ support: Requires JavaFX 23+ (available as separate SDK). Build with `./gradlew build -PjavafxVersion=23.0.1`.
 
 For more information about JavaFX, see https://openjfx.io/openjfx-docs/.
 
@@ -32,15 +33,15 @@ For more information about JavaFX, see https://openjfx.io/openjfx-docs/.
 
 ### How to build
 
-Install a valid Java 17+ version, and set `JAVA_HOME` accordingly.
+Install a valid Java 21+ version, and set `JAVA_HOME` accordingly.
 
-The project is managed by gradle, so is not necessary to download the JavaFX 21.0.1 SDK.
+The project is managed by gradle. By default it uses JavaFX 23.0.1 (can be overridden with `-PjavafxVersion=23.0.1`).
 
 To build the project, type:
 
 	./gradlew build
 
-To build a custom runtime image for your platform, type:
+To build a custom runtime image for your platform (includes JDK + JavaFX), type:
 
 	./gradlew jlink
 
@@ -68,10 +69,45 @@ or if you build a custom image:
 
 Then run a JavaFX application and it will be detected by Scenic View.
 
-Alternatively, you can also run the `scenicview.jar` in any platform, providing that JDK 11 and JavaFX SDK 11 are installed:
+Alternatively, you can also run the `scenicview.jar` in any platform, providing that JDK 21+ and JavaFX SDK 23.0.1 are installed:
 
 	cd build/libs/
-	java --module-path /path-to/javafx-21.0.1-sdk/lib --add-modules javafx.web,javafx.fxml,javafx.swing -jar scenicview.jar
+	java --module-path /path-to/javafx-23.0.1-sdk/lib --add-modules javafx.web,javafx.fxml,javafx.swing,javafx.graphics,javafx.controls -jar scenicview.jar
+
+### RMI Network Configuration
+
+Scenic View uses RMI to communicate between the Scenic View application and the target JavaFX application. By default, RMI uses the system's hostname/IP address to create stubs, which can cause connection issues when:
+
+- The target application is running on a different IP than expected
+- The system has multiple network interfaces
+- Running in containerized or VM environments
+
+**Solution**: Both Scenic View and the target JavaFX application must be started with `-Djava.rmi.server.hostname=127.0.0.1` to force RMI to use localhost for communication.
+
+#### Starting the target JavaFX application:
+```bash
+java -Djava.rmi.server.hostname=127.0.0.1 \
+     --module-path /path/to/javafx-sdk/lib \
+     --add-modules javafx.controls,javafx.fxml,javafx.web \
+     -jar your-app.jar
+```
+
+#### Starting Scenic View:
+When using the jlink-built distribution:
+```bash
+# The built-in scenicView launcher already includes -Djava.rmi.server.hostname=127.0.0.1
+./build/scenicview/bin/scenicView
+```
+
+When running from source with a system JDK + JavaFX:
+```bash
+java -Djava.rmi.server.hostname=127.0.0.1 \
+     --module-path /path/to/scenicview.jar:/path/to/javafx-sdk/lib \
+     --add-modules javafx.controls,javafx.fxml,javafx.graphics,javafx.base,javafx.web,javafx.media,javafx.swing \
+     -m org.scenicview.scenicview/org.scenicview.ScenicView
+```
+
+**Note**: The jlink-generated launcher (`build/scenicview/bin/scenicView`) includes the RMI hostname fix automatically. If you're using the Gradle `installDist` task, the generated `scenic-view` script also includes this fix.
 
 ##### Notes
 
@@ -102,14 +138,15 @@ For instance, if you are running a gradle project, add the jar to a `libs` folde
         }
 
         javafx {
-            version = '21.0.1'
-            modules = ['javafx.web', 'javafx.fxml', 'javafx.swing']
+            version = '23.0.1'
+            modules = ['javafx.web', 'javafx.fxml', 'javafx.swing', 'javafx.graphics', 'javafx.controls']
         }
 
 and also add it to the `module-info.java` file requirements:
 
         requires javafx.controls;
         requires javafx.fxml;
+        requires javafx.graphics;
         requires transitive javafx.web;
         requires transitive javafx.swing;
 
