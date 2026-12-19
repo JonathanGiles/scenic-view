@@ -9,13 +9,13 @@ application {
     mainClass = "org.scenicview.ScenicView"
 }
 group = 'org.scenic-view'
-version = '21.0.1'
+version = '26.0.0'
 
-defaultTasks 'install'
+defaultTasks 'jlink'
 
 java {
-    sourceCompatibility = '11'
-    targetCompatibility = '11'
+    sourceCompatibility = '21'
+    targetCompatibility = '21'
 }
 
 repositories {
@@ -34,8 +34,8 @@ sourceSets {
 }
 
 javafx {
-    version = '21.0.1'
-    modules = ['javafx.web', 'javafx.fxml', 'javafx.swing']
+    version = '23.0.1'
+    modules = ['javafx.web', 'javafx.fxml', 'javafx.swing', 'javafx.graphics', 'javafx.controls']
 }
 
 jar {
@@ -70,9 +70,69 @@ jlink {
 }
 
 tasks.jlink.doLast {
-    // Copy scenicView.jar to lib, it is required as loading Agent
+    // Copy scenicView.jar to app dir for module path, required as loading Agent
     copy {
         from layout.buildDirectory.file("libs/scenicview.jar")
-        into layout.buildDirectory.dir("scenicview/lib")
+        into layout.buildDirectory.dir("scenicview/app")
+    }
+
+    // Replace the generated launcher with one that checks JAVA_HOME for JavaFX
+    def launcher = file("$buildDir/scenicview/bin/scenicView")
+    if (launcher.exists()) {
+        def customLauncher = '''#!/bin/sh
+SCRIPT_NAME=$(basename "$0")
+APP_NAME=${SCRIPT_NAME%.sh}
+
+DIR="${0%/*}"
+
+# Determine Java: use JAVA_HOME if set, otherwise bundled JDK
+if [ -n "$JAVA_HOME" ]; then
+    JAVACMD="$JAVA_HOME/bin/java"
+else
+    JAVACMD="$DIR/java"
+fi
+
+# Determine JavaFX module path
+JAVAFX_LIB=""
+if [ -n "$JAVA_HOME" ]; then
+    if [ -d "$JAVA_HOME/lib" ] && ls "$JAVA_HOME/lib"/javafx-*.jar 1>/dev/null 2>&1; then
+        JAVAFX_LIB="$JAVA_HOME/lib"
+    elif [ -d "$JAVA_HOME/bin" ] && [ -f "$JAVA_HOME/bin/java" ]; then
+        # JDK without JavaFX bundled - check JAVAFX_HOME
+        :
+    fi
+fi
+if [ -z "$JAVAFX_LIB" ] && [ -n "$JAVAFX_HOME" ] && [ -d "$JAVAFX_HOME/lib" ]; then
+    JAVAFX_LIB="$JAVAFX_HOME/lib"
+fi
+
+# Build module path: app dir always present, JavaFX jars if available
+MODULE_PATH="$DIR/../app"
+if [ -n "$JAVAFX_LIB" ]; then
+    for jar in "$JAVAFX_LIB"/*.jar; do
+        MODULE_PATH="$MODULE_PATH:$jar"
+    done
+fi
+
+# Check JavaFX availability
+if [ -n "$JAVA_HOME" ] && [ -z "$JAVAFX_LIB" ]; then
+    echo "ERROR: JavaFX not found in JAVA_HOME ($JAVA_HOME)."
+    echo ""
+    echo "Please provide JavaFX using one of these methods:"
+    echo "  1. Set JAVA_HOME to a JDK that includes JavaFX (e.g. Liberica JDK Full, Oracle JDK)"
+    echo "  2. Set JAVAFX_HOME to a JavaFX SDK directory containing lib/*.jar"
+    echo ""
+    echo "Example:"
+    echo "  export JAVA_HOME=/path/to/jdk-21-with-javafx"
+    echo "  $0"
+    echo ""
+    echo "Or download JavaFX SDK from https://openjfx.io/"
+    exit 1
+fi
+
+"$JAVACMD" $CDS_JVM_OPTS -Djava.rmi.server.hostname=127.0.0.1 -p "$MODULE_PATH" -m org.scenicview.scenicview/org.scenicview.ScenicView "$@"
+'''
+        launcher.write(customLauncher)
+        launcher.setExecutable(true)
     }
 }
